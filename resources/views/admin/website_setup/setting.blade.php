@@ -51,6 +51,36 @@
                                 <input type="number" min="1" max="1440" step="1" class="form-control @error('value.seller_enquiry_reply_time') is-invalid @enderror" placeholder="Seller Enquiry Reply Time (Min)" id="seller_enquiry_reply_time" wire:model="value.seller_enquiry_reply_time">
                                 @error('value.seller_enquiry_reply_time') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                             </div>
+
+                            <div class="col-xl-4 col-sm-6 mb-3">
+                                <label for="seller_call_delay_minutes" class="form-label">AI Call to Seller After (Min)
+                                    <span class="input-label-secondary cursor-pointer" data-bs-toggle="tooltip" data-bs-placement="right" title="How many minutes after the enquiry reaches a seller to call them, if they have not entered a price. Must be less than the Seller Enquiry Reply Time; leave a few minutes for the call itself.">
+                                        <i class="bi bi-info-circle"></i>
+                                    </span>
+                                </label>
+                                <input type="number" min="1" max="1439" step="1" class="form-control @error('value.seller_call_delay_minutes') is-invalid @enderror" placeholder="AI Call to Seller After (Min)" id="seller_call_delay_minutes" wire:model="value.seller_call_delay_minutes">
+                                @error('value.seller_call_delay_minutes') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-xl-4 col-sm-6 mb-3">
+                                <div class="form-group">
+                                    <div class="bz-toggle-row">
+                                        <span class="bz-toggle-row__label">
+                                            <label for="seller_call_enabled">AI Call to Seller</label>
+                                            <span class="input-label-secondary cursor-pointer" data-bs-toggle="tooltip" data-bs-placement="top" title="Calls sellers who have not entered a price and records the price they confirm on the call. A seller who has already entered a price is never called.">
+                                                <i class="bi bi-info-circle"></i>
+                                            </span>
+                                        </span>
+                                        <div class="form-check form-switch">
+                                            <input type="checkbox" id="seller_call_enabled" class="form-check-input" wire:model="value.seller_call_enabled" {{$value['seller_call_enabled'] == true ? 'checked' : '' }}>
+                                        </div>
+                                    </div>
+                                    @unless ($call_service_ready)
+                                        <small class="text-muted">The calling service is not connected yet, so no calls will be made. Add the SARVAM_* values to .env.</small>
+                                    @endunless
+                                </div>
+                            </div>
                         </div>
                         <hr>
                         <div class="row">
