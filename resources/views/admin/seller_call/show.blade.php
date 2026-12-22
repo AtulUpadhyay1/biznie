@@ -23,6 +23,7 @@
                         <div><dt>Product</dt><dd>{{ $rfq?->getCommodityProduct?->name ?? '--' }}</dd></div>
                         <div><dt>Brand</dt><dd>{{ $rfq?->getBrand?->name ?? '--' }}</dd></div>
                         <div><dt>Called At</dt><dd>{{ dateTimeFormat($data->placed_at) ?: '--' }}</dd></div>
+                        <div><dt>Attempt</dt><dd>{{ $data->attempt_no > 1 ? 'Second call' : 'First call' }}</dd></div>
                         <div><dt>Talk Time</dt><dd>{{ $data->durationLabel() ?? '--' }}</dd></div>
                         <div><dt>Base Price on Call</dt><dd>{{ $data->base_price !== null ? '₹' . formatIndianNumber($data->base_price) : '--' }}</dd></div>
                         @if ($data->note)

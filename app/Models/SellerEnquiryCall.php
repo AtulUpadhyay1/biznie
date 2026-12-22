@@ -82,6 +82,14 @@ class SellerEnquiryCall extends Model
         return $statuses ? $query->whereNull('price_applied_at')->whereIn('status', $statuses) : $query;
     }
 
+    /** First calls nobody picked up, placed at least this many minutes ago. */
+    public function scopeUnansweredFirstCall($query, int $minutes)
+    {
+        return $query->where('attempt_no', 1)
+            ->whereIn('status', [self::NO_ANSWER, self::BUSY])
+            ->where('placed_at', '<=', now()->subMinutes($minutes));
+    }
+
     /** Talk time as m:ss, or null when nobody spoke. */
     public function durationLabel(): ?string
     {

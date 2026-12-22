@@ -156,10 +156,16 @@ class SellerProductEnquiry extends Model
         return $this->hasOne(CommodityProductOrder::class, 'seller_product_enquiries_id');
     }
 
-    /** The AI call made to this seller about this RFQ, if any. */
+    /** The AI calls made to this seller about this RFQ: at most two. */
+    public function getEnquiryCalls()
+    {
+        return $this->hasMany(SellerEnquiryCall::class, 'seller_product_enquiry_id');
+    }
+
+    /** The latest of them, if any. */
     public function getEnquiryCall()
     {
-        return $this->hasOne(SellerEnquiryCall::class, 'seller_product_enquiry_id');
+        return $this->hasOne(SellerEnquiryCall::class, 'seller_product_enquiry_id')->latestOfMany();
     }
 
     public function getProductEnquiry()

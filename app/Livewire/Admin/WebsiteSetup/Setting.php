@@ -25,6 +25,7 @@ class Setting extends Component
             'seller_enquiry_reply_time',
             'seller_call_enabled',
             'seller_call_delay_minutes',
+            'seller_call_retry_minutes',
             'minimum_balance_for_enquiry',
             'order_token_amount',
             'customer_quality_check_visibility',
@@ -53,6 +54,16 @@ class Setting extends Component
                     Rule::requiredIf((bool) $this->value['seller_call_enabled']),
                     'nullable', 'integer', 'min:1', 'lt:value.seller_enquiry_reply_time',
                 ],
+                // Blank or 0 means no second call. It too has to land inside the window.
+                'value.seller_call_retry_minutes' => [
+                    'nullable', 'integer', 'min:0',
+                    function ($attribute, $value, $fail) {
+                        $window = (int) $this->value['seller_enquiry_reply_time'];
+                        if ((int) $value > 0 && (int) $this->value['seller_call_delay_minutes'] + (int) $value >= $window) {
+                            $fail('The first call time plus this must be less than the Seller Enquiry Reply Time.');
+                        }
+                    },
+                ],
             ],
             [
                 'value.seller_enquiry_reply_time.required' => 'Enter the seller reply time in minutes.',
@@ -63,6 +74,8 @@ class Setting extends Component
                 'value.seller_call_delay_minutes.integer'  => 'Enter whole minutes, for example 15.',
                 'value.seller_call_delay_minutes.min'      => 'The call time must be at least 1 minute.',
                 'value.seller_call_delay_minutes.lt'       => 'The call time must be less than the Seller Enquiry Reply Time.',
+                'value.seller_call_retry_minutes.integer'  => 'Enter whole minutes, for example 5.',
+                'value.seller_call_retry_minutes.min'      => 'Enter 0 or more minutes.',
             ]
         );
 

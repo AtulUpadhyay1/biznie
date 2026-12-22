@@ -20,7 +20,8 @@ use Illuminate\Support\Str;
  * confirm on the call onto the board.
  *
  * The admin decides whether it runs and how long after the enquiry (Setting →
- * AI Call to Seller). A seller who has priced in any way is never rung, and a
+ * AI Call to Seller), and whether a seller who did not pick up is rung a second
+ * and last time. A seller who has priced in any way is never rung, and a
  * price they enter while the phone is ringing wins over the call. The price
  * itself takes the same route as the seller's own bid screen: base price →
  * BidPriceCalculator → LiveBiddingService::recordPrice().
@@ -50,10 +51,17 @@ class SellerCallService
         return (int) websiteSetupValue('seller_call_delay_minutes');
     }
 
+    /** Minutes from an unanswered call to the second one; 0 means there is none. */
+    public function retryMinutes(): int
+    {
+        return max(0, (int) websiteSetupValue('seller_call_retry_minutes'));
+    }
+
     /**
      * Invitations whose seller should be rung now: the RFQ is still taking
      * rates, the seller has not priced, the admin's delay has passed since the
-     * enquiry reached them, and they have not been rung about it already.
+     * enquiry reached them, and they have either not been rung about it or are
+     * due the second call.
      */
     public function due(int $limit): Collection
     {
@@ -63,7 +71,11 @@ class SellerCallService
             ->whereNotIn('user_id', config('services.sarvam.excluded_user_ids', []))
             ->where('created_at', '<=', now()->subMinutes($this->delayMinutes()))
             ->whereHas('getProductEnquiry', fn ($q) => $q->liveBidding()->openForBids())
-            ->whereNotIn('id', SellerEnquiryCall::query()->select('seller_product_enquiry_id'))
+            ->where(fn ($q) => $q
+                ->whereDoesntHave('getEnquiryCalls')
+                ->when($this->retryMinutes() > 0, fn ($sub) => $sub->orWhere(fn ($again) => $again
+                    ->whereHas('getEnquiryCalls', fn ($call) => $call->unansweredFirstCall($this->retryMinutes()))
+                    ->whereDoesntHave('getEnquiryCalls', fn ($call) => $call->where('attempt_no', '>', 1)))))
             ->with(['getProductEnquiry.getBrand', 'getProductEnquiry.getCommodityProduct', 'getUser.getUserDetail'])
             ->oldest('id')
             ->limit($limit)
@@ -147,12 +159,18 @@ class SellerCallService
                 ->lockForUpdate()
                 ->exists();
 
-            if (! $unpriced || SellerEnquiryCall::where('seller_product_enquiry_id', $bid->id)->exists()) {
+            $calls = SellerEnquiryCall::where('seller_product_enquiry_id', $bid->id);
+            $rung  = (clone $calls)->count();
+            $again = $rung === 1 && $this->retryMinutes() > 0
+                && (clone $calls)->unansweredFirstCall($this->retryMinutes())->exists();
+
+            if (! $unpriced || ($rung > 0 && ! $again)) {
                 return null;
             }
 
             return SellerEnquiryCall::create([
                 'seller_product_enquiry_id' => $bid->id,
+                'attempt_no'                => $rung + 1,
                 'product_enquiry_id'        => $bid->product_enquiries_id,
                 'user_id'                   => $bid->user_id,
                 'phone'                     => (string) $bid->getUser?->phone,

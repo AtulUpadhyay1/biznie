@@ -65,6 +65,7 @@ class SellerCallTest extends TestCase
         $this->setting('seller_enquiry_reply_time', '60');
         $this->setting('seller_call_enabled', '1');
         $this->setting('seller_call_delay_minutes', '10');
+        $this->setting('seller_call_retry_minutes', '');
 
         // Only this test's RFQ may be live, or the dev data would be "rung" too.
         ProductEnquiry::where('bidding_status', 'live')->update(['bidding_status' => 'closed']);
@@ -331,6 +332,68 @@ class SellerCallTest extends TestCase
 
         $page->set('value.seller_call_enabled', false)->set('value.seller_call_delay_minutes', '')
             ->call('updateSetting')->assertHasNoErrors();
+    }
+
+    /** @return int how many calls this RFQ has on record after a scheduler run */
+    private function runCalls(): int
+    {
+        $this->artisan('biznie:call-sellers')->assertSuccessful();
+
+        return SellerEnquiryCall::where('product_enquiry_id', $this->rfq->id)->count();
+    }
+
+    public function test_an_unanswered_seller_is_rung_once_more_after_the_admins_gap(): void
+    {
+        $this->setting('seller_call_retry_minutes', '5');
+        $first = $this->ring();
+        $this->travel(6)->minutes();
+        $this->assertSame(1, $this->runCalls(), 'The first call has no result yet.');
+
+        $this->webhook($first, [], ['status' => 'no_answer'])->assertOk();
+        $this->assertSame(2, $this->runCalls());
+        $this->assertSame(2, $this->runCalls(), 'The second call is placed once.');
+
+        $second = SellerEnquiryCall::where('product_enquiry_id', $this->rfq->id)->where('attempt_no', 2)->firstOrFail();
+        $this->assertSame($second->id, $this->bid()->getEnquiryCall->id);
+
+        // The second is the last, whatever comes of it.
+        $this->webhook($second, [], ['status' => 'busy'])->assertOk();
+        $this->travel(10)->minutes();
+        $this->assertSame(2, $this->runCalls());
+    }
+
+    public function test_there_is_no_second_call_too_early_or_without_need(): void
+    {
+        $first = $this->ring();
+        $this->webhook($first, [], ['status' => 'no_answer'])->assertOk();
+
+        $this->travel(20)->minutes();
+        $this->assertSame(1, $this->runCalls(), 'Blank means no second call.');
+
+        $this->setting('seller_call_retry_minutes', '25');
+        $this->assertSame(1, $this->runCalls(), 'The gap has not passed.');
+
+        $this->setting('seller_call_retry_minutes', '5');
+        $first->fresh()->update(['status' => 'connected']);
+        $this->assertSame(1, $this->runCalls(), 'A seller who spoke is not rung again.');
+
+        $first->fresh()->update(['status' => 'no_answer']);
+        $this->quoteManually(44500);
+        $this->assertSame(1, $this->runCalls(), 'A seller who has priced is not rung again.');
+    }
+
+    public function test_the_second_call_must_fall_inside_the_reply_time(): void
+    {
+        $page = Livewire::test(Setting::class)
+            ->set('value.seller_enquiry_reply_time', '30')
+            ->set('value.seller_call_enabled', true)
+            ->set('value.seller_call_delay_minutes', '12');
+
+        $page->set('value.seller_call_retry_minutes', '18')->call('updateSetting')
+            ->assertHasErrors('value.seller_call_retry_minutes');
+        $page->set('value.seller_call_retry_minutes', '17')->call('updateSetting')->assertHasNoErrors();
+        $this->assertSame('17', websiteSetupValue('seller_call_retry_minutes'));
+        $page->set('value.seller_call_retry_minutes', '')->call('updateSetting')->assertHasNoErrors();
     }
 
     public function test_the_admin_can_read_every_call_and_its_conversation(): void

@@ -72,7 +72,12 @@
                                                 @if ($rfq?->getBrand) · {{ $rfq->getBrand->name }} @endif
                                             </div>
                                         </td>
-                                        <td>{{ dateTimeFormat($data->placed_at) ?: '--' }}</td>
+                                        <td>
+                                            {{ dateTimeFormat($data->placed_at) ?: '--' }}
+                                            @if ($data->attempt_no > 1)
+                                                <div class="bz-cell-sub">Second call</div>
+                                            @endif
+                                        </td>
                                         <td><span class="bz-num">{{ $data->durationLabel() ?? '--' }}</span></td>
                                         <td>
                                             <span class="bz-status bz-status--{{ $tone }}">{{ $label }}</span>

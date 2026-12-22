@@ -61,6 +61,16 @@
                                 <input type="number" min="1" max="1439" step="1" class="form-control @error('value.seller_call_delay_minutes') is-invalid @enderror" placeholder="AI Call to Seller After (Min)" id="seller_call_delay_minutes" wire:model="value.seller_call_delay_minutes">
                                 @error('value.seller_call_delay_minutes') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                             </div>
+
+                            <div class="col-xl-4 col-sm-6 mb-3">
+                                <label for="seller_call_retry_minutes" class="form-label">Call Again If Not Answered (Min)
+                                    <span class="input-label-secondary cursor-pointer" data-bs-toggle="tooltip" data-bs-placement="right" title="How many minutes after an unanswered or busy call to call the seller once more, if they still have not entered a price and bidding is open. Leave blank or 0 for no second call.">
+                                        <i class="bi bi-info-circle"></i>
+                                    </span>
+                                </label>
+                                <input type="number" min="0" max="1438" step="1" class="form-control @error('value.seller_call_retry_minutes') is-invalid @enderror" placeholder="0 = no second call" id="seller_call_retry_minutes" wire:model="value.seller_call_retry_minutes">
+                                @error('value.seller_call_retry_minutes') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                            </div>
                         </div>
                         <div class="row">
                             <div class="col-xl-4 col-sm-6 mb-3">
