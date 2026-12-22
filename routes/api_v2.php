@@ -42,6 +42,7 @@ use App\Http\Controllers\Api\V2\Transporter\DashboardController as TransporterDa
 use App\Http\Controllers\Api\V2\Transporter\EnquiryController as TransporterEnquiryController;
 use App\Http\Controllers\Api\V2\Transporter\OrderController as TransporterOrderController;
 use App\Http\Controllers\Api\V2\Transporter\AssetController as TransporterAssetController;
+use App\Http\Controllers\Api\V2\Webhook\SarvamCallController;
 
 /*
 |--------------------------------------------------------------------------
@@ -53,6 +54,9 @@ use App\Http\Controllers\Api\V2\Transporter\AssetController as TransporterAssetC
 
 // ---------- Public ----------
 Route::get('handshake', fn () => response()->json(['success' => true, 'version' => 'v2']));
+
+// Seller call results from Sarvam. Verified by the per-call token in the body.
+Route::post('webhooks/sarvam/calls', SarvamCallController::class);
 
 // Auth (public)
 Route::prefix('auth')->group(function () {

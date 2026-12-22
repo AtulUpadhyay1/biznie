@@ -24,6 +24,12 @@ class Kernel extends ConsoleKernel
             ->dailyAt('03:15')
             ->timezone('Asia/Kolkata')
             ->withoutOverlapping();
+
+        // Rings sellers who have not priced a live RFQ. Does nothing while the
+        // admin's "AI Call to Seller" setting is off.
+        $schedule->command('biznie:call-sellers')
+            ->everyMinute()
+            ->withoutOverlapping(10);
     }
 
     /**
