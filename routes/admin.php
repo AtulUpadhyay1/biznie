@@ -200,6 +200,9 @@ Route::group(['as'=>'admin.'], function () {
         // Live reverse-auction board + keying a price in on a seller's behalf.
         Route::get('commodity-product-enquiry/live', AdminRoot\CommodityProductEnquiry\LiveBidding::class)->name('commodity-product-enquiry.liveBidding');
         Route::get('commodity-product-enquiry/live/{id}', AdminRoot\CommodityProductEnquiry\ManualPriceEntry::class)->name('commodity-product-enquiry.manualPriceEntry');
+        // AI phone calls made to sellers who had not priced an RFQ.
+        Route::get('seller-call', AdminRoot\SellerCall\Index::class)->name('seller-call.index');
+        Route::get('seller-call/{id}', AdminRoot\SellerCall\Show::class)->name('seller-call.show');
 
         // Commodity Product Order
         Route::get('commodity-product-order', AdminRoot\CommodityProductOrder\Index::class)->name('commodity-product-order.index');

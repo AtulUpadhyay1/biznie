@@ -14,6 +14,15 @@ class SellerEnquiryCall extends Model
     public const BUSY      = 'busy';
     public const FAILED    = 'failed';
 
+    /** How a call ended, as the admin filters it. Each call is in exactly one. */
+    public const OUTCOMES = [
+        'priced'       => 'Price taken',
+        'no_price'     => 'No price',
+        'not_answered' => 'Not answered',
+        'failed'       => 'Failed',
+        'in_progress'  => 'In progress',
+    ];
+
     protected $guarded = ['id'];
 
     protected $hidden = ['webhook_token'];
@@ -29,6 +38,66 @@ class SellerEnquiryCall extends Model
     public function getSellerProductEnquiry()
     {
         return $this->belongsTo(SellerProductEnquiry::class, 'seller_product_enquiry_id');
+    }
+
+    public function getUser()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function getProductEnquiry()
+    {
+        return $this->belongsTo(ProductEnquiry::class, 'product_enquiry_id');
+    }
+
+    /** By RFQ ID, seller name or the number that was rung. */
+    public function scopeSearch($query, $search)
+    {
+        $search = trim((string) $search);
+        if ($search === '') {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($search) {
+            $q->where('phone', 'like', "%{$search}%")
+                ->orWhereHas('getUser', fn ($user) => $user->where('name', 'like', "%{$search}%"))
+                ->orWhereHas('getProductEnquiry', fn ($rfq) => $rfq->where('unique_id', 'like', "%{$search}%"));
+        });
+    }
+
+    /** Same buckets as badge(). An unknown outcome filters nothing. */
+    public function scopeOutcome($query, string $outcome)
+    {
+        if ($outcome === 'priced') {
+            return $query->whereNotNull('price_applied_at');
+        }
+
+        $statuses = [
+            'no_price'     => [self::CONNECTED],
+            'not_answered' => [self::NO_ANSWER, self::BUSY],
+            'failed'       => [self::FAILED],
+            'in_progress'  => [self::DIALING, self::PLACED],
+        ][$outcome] ?? null;
+
+        return $statuses ? $query->whereNull('price_applied_at')->whereIn('status', $statuses) : $query;
+    }
+
+    /** Talk time as m:ss, or null when nobody spoke. */
+    public function durationLabel(): ?string
+    {
+        return $this->duration ? sprintf('%d:%02d', intdiv($this->duration, 60), $this->duration % 60) : null;
+    }
+
+    /** The conversation as [isAgent, text] lines, blanks dropped. */
+    public function conversation(): array
+    {
+        return collect($this->transcript ?? [])
+            ->filter(fn ($line) => is_array($line))
+            // The webhook names it en_text, the Analytics API text.
+            ->map(fn ($line) => [($line['role'] ?? '') !== 'user', $line['en_text'] ?? $line['text'] ?? null])
+            ->filter(fn ($line) => is_string($line[1]) && trim($line[1]) !== '')
+            ->values()
+            ->all();
     }
 
     public function isFinished(): bool

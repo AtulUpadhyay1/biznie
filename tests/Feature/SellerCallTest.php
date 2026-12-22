@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\CommodityProductEnquiry\ManualPriceEntry;
+use App\Livewire\Admin\SellerCall\Index as CallIndex;
+use App\Livewire\Admin\SellerCall\Show as CallShow;
 use App\Livewire\Admin\WebsiteSetup\Setting;
+use App\Models\Admin;
 use App\Models\CommodityProduct;
 use App\Models\ProductEnquiry;
 use App\Models\SellerCommodityProduct;
@@ -328,5 +331,46 @@ class SellerCallTest extends TestCase
 
         $page->set('value.seller_call_enabled', false)->set('value.seller_call_delay_minutes', '')
             ->call('updateSetting')->assertHasNoErrors();
+    }
+
+    public function test_the_admin_can_read_every_call_and_its_conversation(): void
+    {
+        $call = $this->ring();
+        $this->webhook($call, ['call_outcome' => 'price_confirmed', 'base_price' => '44500'], [
+            'interaction_transcript' => [
+                ['role' => 'agent', 'text' => 'What is your base price?'],
+                ['role' => 'user', 'text' => '<b>44,500</b> rupees'],
+            ],
+        ])->assertOk();
+
+        $admin = Admin::all()->first(fn ($a) => $a->can('product_enquiry-list'));
+        $this->assertNotNull($admin);
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(CallIndex::class)
+            ->set('search', $this->rfq->unique_id)
+            ->assertSee($this->seller->name)
+            ->assertSee('Price taken on call')
+            ->call('setFilter', 'not_answered')
+            ->assertDontSee($this->seller->name)
+            ->call('setFilter', 'priced')
+            ->assertSee($this->seller->name);
+
+        Livewire::test(CallShow::class, ['id' => $call->id])
+            ->assertSee('What is your base price?')
+            ->assertSee('<b>44,500</b> rupees')
+            ->assertSee('1:01')
+            ->assertDontSee($call->webhook_token);
+
+        // Every call sits in exactly one tab.
+        $this->assertSame(SellerEnquiryCall::count(), collect(SellerEnquiryCall::OUTCOMES)->keys()
+            ->sum(fn ($key) => SellerEnquiryCall::outcome($key)->count()));
+    }
+
+    public function test_an_admin_without_the_enquiry_permission_cannot_open_the_calls(): void
+    {
+        $this->actingAs(new Admin(), 'admin');
+
+        Livewire::test(CallIndex::class)->assertForbidden();
     }
 }
