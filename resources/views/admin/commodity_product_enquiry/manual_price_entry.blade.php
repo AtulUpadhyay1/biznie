@@ -105,11 +105,17 @@
                                                         <span class="bz-status bz-status--warning">Awaiting price</span>
                                                     @elseif (($seller->price_source ?? 'app') === 'manual')
                                                         <span class="bz-status bz-status--warning">Manual Entry</span>
+                                                    @elseif ($seller->price_source === 'ai_call')
+                                                        <span class="bz-status bz-status--info">AI Call</span>
                                                     @else
                                                         <span class="bz-status bz-status--success">Via App</span>
                                                     @endif
                                                     @if ($seller->for_price !== null)
                                                         <span class="bz-num ms-1">₹{{ formatIndianNumber($seller->for_price) }}</span>
+                                                    @endif
+                                                    @if ($seller->getEnquiryCall && $seller->price_source !== 'ai_call')
+                                                        @php([$callLabel, $callTone] = $seller->getEnquiryCall->badge())
+                                                        <span class="bz-status bz-status--{{ $callTone }}" title="{{ $seller->getEnquiryCall->note }}">{{ $callLabel }}</span>
                                                     @endif
                                                 </span>
                                             </button>
@@ -143,7 +149,7 @@
                     </h4>
                     @if ($selected)
                         <span class="bz-status {{ ($selected->price_source ?? 'app') === 'manual' ? 'bz-status--warning' : 'bz-status--success' }}">
-                            {{ ($selected->price_source ?? 'app') === 'manual' ? 'Manual Entry' : 'Via App' }}
+                            {{ ['manual' => 'Manual Entry', 'ai_call' => 'AI Call'][$selected->price_source ?? 'app'] ?? 'Via App' }}
                         </span>
                     @endif
                 </div>
@@ -277,7 +283,7 @@
                                         <td class="bz-num">₹{{ formatIndianNumber($row['for_price']) }}</td>
                                         <td>
                                             <span class="bz-status {{ $row['source'] === 'manual' ? 'bz-status--warning' : 'bz-status--info' }}">
-                                                {{ $row['source'] === 'manual' ? 'Manual Entry' : 'Via App' }}
+                                                {{ ['manual' => 'Manual Entry', 'ai_call' => 'AI Call'][$row['source']] ?? 'Via App' }}
                                             </span>
                                         </td>
                                         <td>{{ $row['updated_at'] ? dateTimeFormat($row['updated_at']) : '--' }}</td>

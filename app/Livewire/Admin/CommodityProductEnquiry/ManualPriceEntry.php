@@ -230,7 +230,7 @@ class ManualPriceEntry extends Component
             ->findOrFail($this->hidden_id);
 
         $sellers = SellerProductEnquiry::where('product_enquiries_id', $rfq->id)
-            ->with(['getUser:id,name', 'getUser.getUserDetail:id,user_id,company_name'])
+            ->with(['getUser:id,name', 'getUser.getUserDetail:id,user_id,company_name', 'getEnquiryCall'])
             ->when($this->seller_search !== '', function ($q) {
                 $term = '%' . $this->seller_search . '%';
                 $q->where(function ($sub) use ($term) {
