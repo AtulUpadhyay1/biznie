@@ -23,6 +23,9 @@ class SellerEnquiryCall extends Model
         'in_progress'  => 'In progress',
     ];
 
+    /** A phone rings about 30 seconds; past this it is no longer ringing. */
+    private const RING_SECONDS = 45;
+
     protected $guarded = ['id'];
 
     protected $hidden = ['webhook_token'];
@@ -32,6 +35,7 @@ class SellerEnquiryCall extends Model
         'transcript'       => 'array',
         'price_applied_at' => 'datetime',
         'placed_at'        => 'datetime',
+        'answered_at'      => 'datetime',
         'completed_at'     => 'datetime',
     ];
 
@@ -122,7 +126,25 @@ class SellerEnquiryCall extends Model
             $this->status === self::NO_ANSWER  => ['Call not answered', 'muted'],
             $this->status === self::BUSY       => ['Call busy', 'muted'],
             $this->status === self::FAILED     => ['Call failed', 'danger'],
-            default                            => ['Call in progress', 'info'],
+            $this->answered_at !== null        => ['Call in progress', 'info'],
+            $this->isRinging()                 => ['Ringing', 'warning'],
+            default                            => ['Waiting for result', 'info'],
         };
+    }
+
+    /** Sarvam does not report ringing, so it is taken from the time since dialling. */
+    private function isRinging(): bool
+    {
+        return $this->placed_at !== null && $this->placed_at->gt(now()->subSeconds(self::RING_SECONDS));
+    }
+
+    /**
+     * What the agent sends back when the seller picks up. Signed apart from
+     * webhook_token because the agent can read it: all it can do is mark this
+     * one call as answered, never set a price.
+     */
+    public function answerRef(): string
+    {
+        return $this->id . '.' . hash_hmac('sha256', 'seller-call-answered:' . $this->id, (string) config('app.key'));
     }
 }

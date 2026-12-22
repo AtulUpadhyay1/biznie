@@ -55,6 +55,9 @@ return [
         // Public https URL of /api/v2/webhooks/sarvam/calls. Leave empty on a
         // local machine: results are then polled once a minute.
         'webhook_url'       => env('SARVAM_WEBHOOK_URL'),
+        // Turn on only when the agent version above has the call_ref variable and
+        // an on_start tool posting it to /api/v2/webhooks/sarvam/calls/answered.
+        'live_status'       => (bool) env('SARVAM_LIVE_STATUS', false),
         'max_calls_per_run' => (int) env('SARVAM_MAX_CALLS_PER_RUN', 10),
         // Sellers who are never rung. User 1 is Biznie itself.
         'excluded_user_ids' => array_values(array_filter(array_map(

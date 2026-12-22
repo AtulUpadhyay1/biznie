@@ -430,6 +430,48 @@ class SellerCallTest extends TestCase
             ->sum(fn ($key) => SellerEnquiryCall::outcome($key)->count()));
     }
 
+    public function test_the_status_follows_the_call(): void
+    {
+        config(['services.sarvam.live_status' => true]);
+        $call = $this->ring()->fresh();
+        $ref  = null;
+        Http::assertSent(function ($r) use (&$ref) {
+            $ref = $r['app_config']['agent_variables']['call_ref'] ?? null;
+
+            return $ref !== null;
+        });
+        $this->assertStringNotContainsString($call->webhook_token, $ref);
+        $this->assertSame('Ringing', $call->badge()[0]);
+
+        // Only the call's own reference marks it answered.
+        $url = '/api/v2/webhooks/sarvam/calls/answered';
+        $this->postJson($url, ['call_ref' => $call->id . '.wrong'])->assertForbidden();
+        $this->postJson($url, ['call_ref' => ['x']])->assertForbidden();
+        $this->postJson($url)->assertForbidden();
+        $this->assertSame('Ringing', $call->fresh()->badge()[0]);
+
+        $this->postJson($url, ['call_ref' => $ref])->assertOk();
+        $this->travel(2)->minutes();
+        $this->assertSame('Call in progress', $call->fresh()->badge()[0]);
+
+        // The webhook names the text en_text.
+        $this->webhook($call, ['call_outcome' => 'declined'], [
+            'interaction_transcript' => [['role' => 'user', 'en_text' => 'Not today.']],
+        ])->assertOk();
+        $this->assertSame('Call done, no price', $call->fresh()->badge()[0]);
+        $this->assertSame([[false, 'Not today.']], $call->fresh()->conversation());
+    }
+
+    public function test_a_call_not_reported_answered_stops_showing_as_ringing(): void
+    {
+        $call = $this->ring()->fresh();
+        Http::assertSent(fn ($r) => ! isset($r['app_config']['agent_variables']['call_ref']));
+        $this->assertSame('Ringing', $call->badge()[0]);
+
+        $this->travel(1)->minutes();
+        $this->assertSame('Waiting for result', $call->badge()[0]);
+    }
+
     public function test_an_admin_without_the_enquiry_permission_cannot_open_the_calls(): void
     {
         $this->actingAs(new Admin(), 'admin');

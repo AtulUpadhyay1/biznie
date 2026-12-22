@@ -1,4 +1,5 @@
-<div wire:poll.15s>
+{{-- Faster while a phone is ringing, so its status is not a step behind. --}}
+<div wire:poll.{{ $tabs['in_progress'][1] > 0 ? '5s' : '15s' }}>
     @section('title', config('app.name') . ' | ' . $page_title)
 
     <div class="bz-page-head">

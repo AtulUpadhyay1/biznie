@@ -57,6 +57,8 @@ Route::get('handshake', fn () => response()->json(['success' => true, 'version' 
 
 // Seller call results from Sarvam. Verified by the per-call token in the body.
 Route::post('webhooks/sarvam/calls', SarvamCallController::class);
+// The agent's on_start hook: the seller has picked up.
+Route::post('webhooks/sarvam/calls/answered', [SarvamCallController::class, 'answered']);
 
 // Auth (public)
 Route::prefix('auth')->group(function () {

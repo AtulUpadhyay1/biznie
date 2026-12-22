@@ -1,4 +1,4 @@
-<div @if (! $data->isFinished()) wire:poll.15s @endif>
+<div @if (! $data->isFinished()) wire:poll.5s @endif>
     @section('title', config('app.name') . ' | ' . $page_title)
 
     @php

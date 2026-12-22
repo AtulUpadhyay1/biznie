@@ -118,7 +118,13 @@ class SellerCallService
         }
 
         try {
-            $attemptId = $this->sarvam->placeCall('+91' . $phone, $this->variables($bid), [
+            $variables = $this->variables($bid);
+            // Only once the agent declares it, or Sarvam may refuse the call.
+            if (config('services.sarvam.live_status')) {
+                $variables['call_ref'] = $call->answerRef();
+            }
+
+            $attemptId = $this->sarvam->placeCall('+91' . $phone, $variables, [
                 'call_id' => (string) $call->id,
                 'token'   => $call->webhook_token,
             ]);
@@ -211,6 +217,20 @@ class SellerCallService
     /* ------------------------------------------------------------------ */
     /* Results                                                             */
     /* ------------------------------------------------------------------ */
+
+    /** The agent's on_start hook: the seller has picked up. False when it is not one of ours. */
+    public function markAnswered(mixed $ref): bool
+    {
+        $call = is_string($ref) ? SellerEnquiryCall::find((int) $ref) : null;
+        if (! $call || ! hash_equals($call->answerRef(), $ref)) {
+            return false;
+        }
+
+        SellerEnquiryCall::whereKey($call->id)->whereNull('answered_at')->whereNull('completed_at')
+            ->update(['answered_at' => now()]);
+
+        return true;
+    }
 
     /** Sarvam's POST after a call. False when it is not one of ours. */
     public function handleWebhook(array $payload): bool
